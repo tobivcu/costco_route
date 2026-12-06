@@ -1,0 +1,17 @@
+{
+  "name": "Costco 购物路线导航 · Tong & Xinxin",
+  "short_name": "Costco路线",
+  "description": "根据 Costco 平面图自动拆分 Tong 和 Xinxin 的最优逆时针购物路线",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F1F5F9",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%230F172A'/%3E%3Cpath d='M144 146V52H50v92' fill='none' stroke='%2338BDF8' stroke-width='16' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='144' cy='146' r='14' fill='%2334D399'/%3E%3Ccircle cx='50' cy='146' r='14' fill='%23FB7185'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

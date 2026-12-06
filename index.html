@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F172A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Costco路线" />
+  <title>Costco 购物路线导航 · Tong & Xinxin</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F172A'/%3E%3Cpath d='M48 48V18H18v30' fill='none' stroke='%2338BDF8' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='48' r='5' fill='%2322C55E'/%3E%3Ccircle cx='18' cy='48' r='5' fill='%23F43F5E'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top App Bar -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22">
+            <path d="M24 25V9H8v15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="24" cy="25" r="2.6" fill="#34D399" />
+            <circle cx="8" cy="25" r="2.6" fill="#FB7185" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Costco Route</h1>
+          <p class="brand-subtitle">Tong &amp; Xinxin 专属路线导航</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-toggle-import" class="btn btn-primary btn-sm" title="粘贴 Google Keep 清单">
+          <span>📋</span><span class="btn-label">导入清单</span>
+        </button>
+        <button id="btn-open-share" class="btn btn-secondary btn-sm" title="发给另一半或复制文字清单">
+          <span>📤</span><span class="btn-label">分享</span>
+        </button>
+        <button id="btn-open-settings" class="btn btn-ghost btn-sm btn-icon-only" title="词库与分工设置" aria-label="词库与分工设置">
+          ⚙️
+        </button>
+      </div>
+    </div>
+
+    <!-- Shopper Switcher Tabs -->
+    <div class="tabs-bar">
+      <div class="tabs-inner">
+        <div class="segmented-tabs" role="tablist" aria-label="切换购物人视角">
+          <button class="tab-btn active" data-view="all" role="tab" aria-selected="true">
+            <span class="tab-name">全部</span>
+            <span class="tab-badge" id="badge-all">0</span>
+          </button>
+          <button class="tab-btn tab-tong" data-view="tong" role="tab" aria-selected="false">
+            <span class="tab-dot dot-tong"></span>
+            <span class="tab-name">Tong</span>
+            <span class="tab-badge" id="badge-tong">0</span>
+          </button>
+          <button class="tab-btn tab-xinxin" data-view="xinxin" role="tab" aria-selected="false">
+            <span class="tab-dot dot-xinxin"></span>
+            <span class="tab-name">Xinxin</span>
+            <span class="tab-badge" id="badge-xinxin">0</span>
+          </button>
+        </div>
+
+        <div class="progress-summary">
+          <div class="progress-text">
+            <span id="progress-label">准备就绪</span>
+            <strong id="progress-count">0 / 0</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="main-container">
+    <!-- Collapsible Google Keep Import Drawer -->
+    <section id="import-panel" class="card import-panel">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">📋 从 Google Keep 粘贴清单</h2>
+          <p class="card-desc">支持随意写：逗号、顿号、空格或换行分隔，自动拆分数量并分配给 Tong 和 Xinxin</p>
+        </div>
+        <button id="btn-close-import" class="btn-close" aria-label="收起导入面板">✕</button>
+      </div>
+
+      <textarea
+        id="keep-input"
+        class="keep-textarea"
+        rows="4"
+        placeholder="直接粘贴清单，例如：&#10;牛奶两瓶，猪肉两盒，水&#10;蓝莓 2盒，牛油果&#10;卫生纸、大米、乐高、薯片、牙膏"
+      ></textarea>
+
+      <div class="import-actions">
+        <div class="import-actions-left">
+          <button id="btn-parse-replace" class="btn btn-primary">✨ 生成最优路线</button>
+          <button id="btn-parse-append" class="btn btn-secondary">➕ 追加到当前清单</button>
+        </div>
+        <div class="import-actions-right">
+          <button id="btn-load-sample" class="btn btn-ghost btn-sm">填入示例清单</button>
+          <button id="btn-clear-input" class="btn btn-ghost btn-sm">清空输入框</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two-Column Workspace: Map + Checklist -->
+    <div class="workspace-grid">
+      <!-- Left Column: Interactive Floorplan Map -->
+      <section class="card map-card" id="map-card">
+        <div class="card-head map-head">
+          <div>
+            <h2 class="card-title">🗺️ Costco 动线平面图</h2>
+            <p class="card-desc" id="map-subtitle">点击地图上的区域可定位到对应商品</p>
+          </div>
+          <button id="btn-toggle-map" class="btn btn-ghost btn-sm mobile-only">收起地图</button>
+        </div>
+
+        <div id="map-body" class="map-body">
+          <div class="map-legend">
+            <span class="legend-item"><i class="legend-swatch swatch-tong"></i>Tong 负责</span>
+            <span class="legend-item"><i class="legend-swatch swatch-xinxin"></i>Xinxin 负责</span>
+            <span class="legend-item"><i class="legend-swatch swatch-done"></i>该区已拿完</span>
+          </div>
+
+          <div class="svg-wrapper">
+            <svg
+              id="store-map-svg"
+              viewBox="0 0 820 570"
+              role="img"
+              aria-label="Costco 平面购物路线图"
+            ></svg>
+          </div>
+
+          <div class="route-ribbon" id="route-ribbon"></div>
+        </div>
+      </section>
+
+      <!-- Right Column: Quick Add + Checklist -->
+      <section class="checklist-column">
+        <!-- Quick Add Bar -->
+        <div class="card quick-add-card">
+          <form id="quick-add-form" class="quick-add-form">
+            <input
+              id="quick-add-input"
+              type="text"
+              class="quick-add-input"
+              placeholder="逛店随时加：如 牛奶两瓶、牛油果、洗衣液..."
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-primary quick-add-btn">添加</button>
+          </form>
+        </div>
+
+        <!-- Unclassified Items Banner -->
+        <div id="unknown-section" class="card unknown-card hidden">
+          <div class="unknown-head">
+            <div>
+              <h3>🤔 待归类商品 (<span id="unknown-count">0</span>)</h3>
+              <p>点一下它所在的区域，网页会自动记住，下次直接识别！</p>
+            </div>
+          </div>
+          <div id="unknown-list" class="unknown-list"></div>
+        </div>
+
+        <!-- Route Stops List -->
+        <div id="checklist-container" class="stops-container"></div>
+
+        <!-- Checklist Footer Controls -->
+        <div id="list-footer" class="list-footer hidden">
+          <label class="toggle-check">
+            <input type="checkbox" id="chk-hide-done" />
+            <span>隐藏已买商品</span>
+          </label>
+          <div class="footer-btns">
+            <button id="btn-uncheck-all" class="btn btn-ghost btn-sm">全部重置未买</button>
+            <button id="btn-clear-all" class="btn btn-danger-ghost btn-sm">清空清单</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Share Modal -->
+  <div id="modal-share" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="share-modal-title">📤 分享给另一半 / 导出文字</h2>
+        <button class="btn-close" data-close-modal="modal-share" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-tip">
+          无需登录或服务器：链接里直接包含当前清单，微信发过去，对方点开就是自己的专属路线页面！
+        </p>
+
+        <div class="share-btn-grid">
+          <button id="btn-share-xinxin" class="btn btn-xinxin btn-block">
+            🛍️ 复制发给 Xinxin 的专属链接
+          </button>
+          <button id="btn-share-tong" class="btn btn-tong btn-block">
+            🛒 复制发给 Tong 的专属链接
+          </button>
+          <button id="btn-share-all" class="btn btn-secondary btn-block">
+            🔗 复制完整双人视图链接
+          </button>
+        </div>
+
+        <div class="divider"><span>或者复制纯文字路线发微信</span></div>
+
+        <pre id="text-export-preview" class="export-preview"></pre>
+        <div class="export-copy-row">
+          <button id="btn-copy-text-all" class="btn btn-primary btn-sm">复制全部路线文字</button>
+          <button id="btn-copy-text-tong" class="btn btn-secondary btn-sm">仅复制 Tong</button>
+          <button id="btn-copy-text-xinxin" class="btn btn-secondary btn-sm">仅复制 Xinxin</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit / Move Item Modal -->
+  <div id="modal-edit" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="edit-modal-title">✏️ 调整商品归类</h2>
+        <button class="btn-close" data-close-modal="modal-edit" aria-label="关闭">✕</button>
+      </div>
+      <form id="edit-item-form" class="modal-body">
+        <input type="hidden" id="edit-item-id" />
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="edit-item-name">商品名称</label>
+            <input type="text" id="edit-item-name" class="form-input" required />
+          </div>
+          <div class="form-group">
+            <label for="edit-item-qty">数量/备注</label>
+            <input type="text" id="edit-item-qty" class="form-input" placeholder="例如：两瓶、2盒" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>负责购买人</label>
+          <div class="owner-radio-group">
+            <label class="owner-radio owner-radio-tong">
+              <input type="radio" name="edit-owner" value="tong" />
+              <span>🛒 Tong</span>
+            </label>
+            <label class="owner-radio owner-radio-xinxin">
+              <input type="radio" name="edit-owner" value="xinxin" />
+              <span>🛍️ Xinxin</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>所在区域（按路线顺序）</label>
+          <div id="edit-zone-grid" class="zone-picker-grid"></div>
+        </div>
+
+        <label class="remember-checkbox">
+          <input type="checkbox" id="edit-remember-rule" checked />
+          <span>记住这个分类（以后输入该商品自动归入此区域）</span>
+        </label>
+
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-edit">取消</button>
+          <button type="submit" class="btn btn-primary">保存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings & Custom Dictionary Modal -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-head">
+        <h2 id="settings-modal-title">⚙️ 分工设置与自定义词库</h2>
+        <button class="btn-close" data-close-modal="modal-settings" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-section">
+          <h3 class="settings-title">1. 各区域默认分工（按逆时针路线排序）</h3>
+          <p class="modal-tip">点击右侧人名即可切换该区域的默认负责人，立即生效。</p>
+          <div id="settings-zones-list" class="settings-zones-list"></div>
+        </div>
+
+        <div class="settings-section">
+          <h3 class="settings-title">2. 我的专属记忆词库</h3>
+          <p class="modal-tip">这里保存了你教给网页的新商品映射（存在本地浏览器中）。</p>
+          <form id="add-custom-word-form" class="custom-word-form">
+            <input type="text" id="custom-word-input" class="form-input" placeholder="商品关键词，如：小笼包" required />
+            <select id="custom-word-zone" class="form-input"></select>
+            <button type="submit" class="btn btn-primary btn-sm">记住</button>
+          </form>
+          <div id="custom-words-list" class="custom-words-list"></div>
+        </div>
+
+        <div class="modal-footer-actions">
+          <button id="btn-reset-defaults" class="btn btn-danger-ghost btn-sm">恢复默认分工</button>
+          <button class="btn btn-primary" data-close-modal="modal-settings">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
