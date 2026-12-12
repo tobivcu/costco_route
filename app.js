@@ -194,6 +194,96 @@
     "i"
   );
 
+  const PURE_QTY_RE = new RegExp(
+    `^(?:(?:${NUM_CN_EN}\\s*(?:${CN_UNITS}|${EN_UNITS}))|(?:[xX×*]\\s*\\d+)|(?:\\d+\\s*[xX×*])|\\d+)$`,
+    "i"
+  );
+
+  const PURE_UNIT_RE = new RegExp(`^(?:${CN_UNITS}|${EN_UNITS})$`, "i");
+
+  const EN_MODIFIERS = new Set([
+    "organic", "fresh", "frozen", "whole", "skim", "nonfat", "lowfat", "low-fat",
+    "large", "small", "big", "mini", "extra", "virgin", "sliced", "ground",
+    "boneless", "skinless", "wild", "smoked", "dried", "canned", "instant",
+    "kirkland", "costco", "unsalted", "salted", "unsweetened", "diet", "zero",
+    "raw", "roasted", "of", "and", "&"
+  ]);
+
+  const MULTIWORD_EN_KEYWORDS = [];
+  Object.values(CONFIG.keywords).forEach((list) => {
+    list.forEach((kw) => {
+      if (/^[a-z0-9\s\-&']+$/i.test(kw) && kw.includes(" ")) {
+        MULTIWORD_EN_KEYWORDS.push(kw.toLowerCase());
+      }
+    });
+  });
+
+  function isPartOfMultiwordEn(phraseLower) {
+    return MULTIWORD_EN_KEYWORDS.some((kw) => kw.includes(phraseLower));
+  }
+
+  function splitSegmentBySpaces(segment) {
+    const cleaned = segment
+      .replace(/^\s*(?:[-*•·▪▫☐☑✓✔]+\s*|\[\s*[xX✓]?\s*\]\s*)+/, "")
+      .replace(/^\d+[.)、]\s*/, "")
+      .trim();
+    if (!cleaned) return [];
+
+    const parts = cleaned.split(/[\s\u3000]+/).filter(Boolean);
+    if (parts.length <= 1) return parts;
+
+    const merged = [];
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      const prev = merged.length > 0 ? merged[merged.length - 1] : null;
+
+      // 1. Pure quantity token (e.g., "2盒", "两瓶", "x2", "2"): attach to previous item if it doesn't already have a qty
+      if (PURE_QTY_RE.test(part)) {
+        if (prev && !PURE_QTY_RE.test(prev) && !TRAILING_QTY_RE.test(prev) && !LEADING_QTY_RE.test(prev)) {
+          merged[merged.length - 1] = prev + " " + part;
+        } else {
+          merged.push(part);
+        }
+        continue;
+      }
+
+      // 2. Previous token is a dangling leading quantity (e.g. "2盒" before "蓝莓", or "2" before "boxes")
+      if (prev && PURE_QTY_RE.test(prev)) {
+        merged[merged.length - 1] = prev + " " + part;
+        continue;
+      }
+
+      // 3. Standalone unit right after a trailing number (e.g. "蓝莓 2" + "盒")
+      if (prev && PURE_UNIT_RE.test(part) && /\d$/.test(prev)) {
+        merged[merged.length - 1] = prev + " " + part;
+        continue;
+      }
+
+      // 4. Preserve multi-word English product phrases (e.g. "toilet paper", "olive oil", "organic milk")
+      if (prev && isAsciiWord(prev) && isAsciiWord(part)) {
+        const candidate = (prev + " " + part).toLowerCase();
+        const prevWords = prev.toLowerCase().split(/\s+/);
+        const lastPrevWord = prevWords[prevWords.length - 1];
+        const pairCandidate = (lastPrevWord + " " + part).toLowerCase();
+        if (
+          isPartOfMultiwordEn(candidate) ||
+          isPartOfMultiwordEn(pairCandidate) ||
+          EN_MODIFIERS.has(lastPrevWord) ||
+          part.toLowerCase() === "and" ||
+          part === "&" ||
+          part.toLowerCase() === "of"
+        ) {
+          merged[merged.length - 1] = prev + " " + part;
+          continue;
+        }
+      }
+
+      merged.push(part);
+    }
+
+    return merged;
+  }
+
   function extractNameAndQty(rawToken) {
     let text = rawToken
       .replace(/^\s*(?:[-*•·▪▫☐☑✓✔]+\s*|\[\s*[xX✓]?\s*\]\s*)+/, "")
@@ -282,11 +372,16 @@
 
   function parseKeepText(rawText) {
     if (!rawText || !rawText.trim()) return [];
-    // Split on newlines, Chinese/English commas, enumeration commas, semicolons
-    const rawTokens = rawText
+    // Split on newlines, Chinese/English commas, enumeration commas, semicolons, then smart-split spaces
+    const rawSegments = rawText
       .split(/[\r\n,，、;；]+/)
       .map((s) => s.trim())
       .filter(Boolean);
+
+    const rawTokens = [];
+    rawSegments.forEach((seg) => {
+      splitSegmentBySpaces(seg).forEach((tok) => rawTokens.push(tok));
+    });
 
     const parsed = [];
     rawTokens.forEach((token) => {
